@@ -53,8 +53,7 @@
       "nrfutil",
       "pyocd"
     ],
-    "require_upload_port": true,
-    "wait_for_upload_port": true
+    "require_upload_port": true
   },
   "url": "https://www.nordicsemi.com/Products/nRF54L05",
   "vendor": "Nordic"

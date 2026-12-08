@@ -62,6 +62,8 @@ env.Append(
         "-mfpu=fpv5-sp-d16",
         "-mfloat-abi=hard",
         "-nostdlib",
+        # newlib.h of the libc_nano that is linked: struct _reent is 76 bytes there, not 288
+        "--specs=nano.specs",
         "-include", os.path.join(
             FRAMEWORK_DIR, "cores", "nRF5", "nordic", "nrf54l_compat.h"),
     ],

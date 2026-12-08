@@ -46,6 +46,10 @@ the integration test matrix for the
 
 # Configuration
 
+`upload_protocol = nrfjprog` and the `bootloader`, `softdevice` and `erase`
+targets need `nrfjprog` from Nordic's nRF Command Line Tools on the `PATH`,
+`upload_protocol = pyocd` needs [pyocd](https://pyocd.io).
+
 Board JSONs live in [`boards/`](boards/); build flags, upload tooling,
 and the framework wiring are in [`builder/`](builder/). For framework
 internals see the companion repos' `AGENTS.md` files.

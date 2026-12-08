@@ -64,12 +64,6 @@
       "owner": "platformio",
       "version": "~3.1200.0"
     },
-    "tool-nrfjprog": {
-      "type": "uploader",
-      "optional": true,
-      "owner": "platformio",
-      "version": "~1.100000.0"
-    },
     "tool-jlink": {
       "type": "uploader",
       "optional": true,
