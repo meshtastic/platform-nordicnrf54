@@ -208,7 +208,14 @@ else:
     target_elf = env.BuildProgram()
 
     # The bootloader owns RRAM 0x0 on nRF54L (no MBR), so a merged image without it does not boot.
-    env.Replace(MERGEBOOTHEX='"%s" -intel' % env["DFUBOOTHEX"] if "DFUBOOTHEX" in env else "")
+    # Also write "valid application, no CRC" to its settings: after an interrupted DFU they say
+    # invalid, and the bootloader would not start an application flashed over SWD.
+    env.Replace(MERGEBOOTHEX="")
+    if "DFUBOOTHEX" in env:
+        settings_addr = int(board.get("build.bootloader.settings_addr", "0x14F000"), 16)
+        env.Replace(
+            MERGEBOOTHEX='"%s" -intel -generate 0x%X 0x%X -repeat-data 1 0 0 0' % (
+                env["DFUBOOTHEX"], settings_addr, settings_addr + 4))
 
     if "SOFTDEVICEHEX" in env:
         target_firm = env.MergeHex(
@@ -330,7 +337,7 @@ elif upload_protocol == "nrfjprog":
     env.Replace(
         UPLOADER="nrfjprog",
         UPLOADERFLAGS=[
-            "--sectorerase" if "DFUBOOTHEX" in env else "--chiperase",
+            "--sectorerase",
             "--reset"
         ],
         UPLOADCMD="$UPLOADER $UPLOADERFLAGS --program $SOURCE"

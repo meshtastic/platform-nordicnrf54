@@ -33,12 +33,6 @@ class Nordicnrf54Platform(PlatformBase):
                 "upload_protocol",
                 self.board_config(board).get("upload.protocol", ""))
 
-        if set(["bootloader", "erase", "softdevice"]) & set(targets):
-            self.packages["tool-nrfjprog"]["optional"] = False
-        elif (upload_protocol and upload_protocol != "nrfjprog"
-              and "tool-nrfjprog" in self.packages):
-            del self.packages["tool-nrfjprog"]
-
         bootloader_pkg = "framework-arduinoadafruitnrf54-bootloader"
         if bootloader_pkg in self.packages and (
             "arduino" in frameworks
@@ -60,7 +54,15 @@ class Nordicnrf54Platform(PlatformBase):
         if not any(jlink_conds) and jlink_pkgname in self.packages:
             del self.packages[jlink_pkgname]
 
-        return super().configure_default_packages(variables, targets)
+        result = super().configure_default_packages(variables, targets)
+
+        # For nobuild uploads PlatformIO makes everything but uploaders and frameworks optional,
+        # but nrfutil uploads still package the ELF.
+        if upload_protocol == "nrfutil" and "nobuild" in targets:
+            for name in ("tool-adafruit-nrfutil", "toolchain-gccarmnoneeabi"):
+                self.packages[name]["optional"] = False
+
+        return result
 
     def get_boards(self, id_=None):
         result = super().get_boards(id_)
