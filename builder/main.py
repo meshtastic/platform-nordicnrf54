@@ -184,7 +184,10 @@ def dfu_package():
 target_elf = None
 if "nobuild" in COMMAND_LINE_TARGETS:
     target_elf = join("$BUILD_DIR", "${PROGNAME}.elf")
-    target_firm = join("$BUILD_DIR", "${PROGNAME}.hex")
+    if "nrfutil" == upload_protocol:
+        target_firm = dfu_package()
+    else:
+        target_firm = join("$BUILD_DIR", "${PROGNAME}.hex")
 else:
     target_elf = env.BuildProgram()
 
