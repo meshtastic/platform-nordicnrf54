@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import subprocess
 import sys
 from platform import system
 from os import makedirs
@@ -42,19 +43,34 @@ def BeforeUpload(target, source, env):  # pylint: disable=W0613,W0621
         env.Replace(UPLOAD_PORT=env.WaitForNewSerialPort(before_ports))
 
 
+def UploadWithNrfutil(target, source, env):  # pylint: disable=W0613,W0621
+    # adafruit-nrfutil exits with 0 when the transfer fails
+    cmd = env.subst("$UPLOADCMD", target=target, source=source)
+    if int(ARGUMENTS.get("PIOVERBOSE", 0)):
+        print(cmd)
+    proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT)
+    output = b""
+    for chunk in iter(lambda: proc.stdout.read1(256), b""):
+        sys.stdout.write(chunk.decode("utf-8", "replace"))
+        sys.stdout.flush()
+        output += chunk
+    return proc.wait() or int(b"Device programmed." not in output)
+
+
 env = DefaultEnvironment()
 platform = env.PioPlatform()
 board = env.BoardConfig()
 variant = board.get("build.variant", "")
 
 env.Replace(
-    AR="arm-none-eabi-ar",
+    AR="arm-none-eabi-gcc-ar",
     AS="arm-none-eabi-as",
     CC="arm-none-eabi-gcc",
     CXX="arm-none-eabi-g++",
     GDB="arm-none-eabi-gdb",
     OBJCOPY="arm-none-eabi-objcopy",
-    RANLIB="arm-none-eabi-ranlib",
+    RANLIB="arm-none-eabi-gcc-ranlib",
     SIZETOOL="arm-none-eabi-size",
 
     ARFLAGS=["rc"],
@@ -172,10 +188,22 @@ if "nrfutil" == upload_protocol or (
 if not env.get("PIOFRAMEWORK"):
     env.SConscript("frameworks/_bare.py")
 
+
+def dfu_package():
+    # DFU takes the plain application; ${PROGNAME}.hex can be the image merged
+    # with the SoftDevice and the bootloader, which is for SWD only.
+    return env.PackageDfu(
+        join("$BUILD_DIR", "${PROGNAME}"),
+        env.ElfToHex(join("$BUILD_DIR", "userfirmware"), target_elf))
+
+
 target_elf = None
 if "nobuild" in COMMAND_LINE_TARGETS:
     target_elf = join("$BUILD_DIR", "${PROGNAME}.elf")
-    target_firm = join("$BUILD_DIR", "${PROGNAME}.hex")
+    if "nrfutil" == upload_protocol:
+        target_firm = dfu_package()
+    else:
+        target_firm = join("$BUILD_DIR", "${PROGNAME}.hex")
 else:
     target_elf = env.BuildProgram()
 
@@ -194,9 +222,7 @@ else:
             join("$BUILD_DIR", "${PROGNAME}"),
             env.ElfToHex(join("$BUILD_DIR", "userfirmware"), target_elf))
     elif "nrfutil" == upload_protocol:
-        target_firm = env.PackageDfu(
-            join("$BUILD_DIR", "${PROGNAME}"),
-            env.ElfToHex(join("$BUILD_DIR", "${PROGNAME}"), target_elf))
+        target_firm = dfu_package()
     elif "nrfjprog" == upload_protocol:
         target_firm = env.ElfToHex(
             join("$BUILD_DIR", "${PROGNAME}"), target_elf)
@@ -218,22 +244,9 @@ if "DFUBOOTHEX" in env:
         BOOT_SETTING_ADDR=board.get("build.bootloader.settings_addr", "0x14F000")
     )
 
-    # The DFU package wraps the plain application hex. When a SoftDevice
-    # is present, that hex is userfirmware.hex (firmware.hex is the
-    # SD-merged image built above) - reusing the same ElfToHex target
-    # avoids a "multiple ways to build firmware.hex" SCons collision.
-    # Without a SoftDevice the app hex is just ${PROGNAME}.hex.
-    if "SOFTDEVICEHEX" in env:
-        dfu_app_hex = env.ElfToHex(join("$BUILD_DIR", "userfirmware"), target_elf)
-    else:
-        dfu_app_hex = env.ElfToHex(join("$BUILD_DIR", "${PROGNAME}"), target_elf)
-
     env.AddPlatformTarget(
         "dfu",
-        env.PackageDfu(
-            join("$BUILD_DIR", "${PROGNAME}"),
-            dfu_app_hex,
-        ),
+        dfu_package(),
         target_firm,
         "Generate DFU Image",
     )
@@ -290,6 +303,7 @@ target_size = env.AddPlatformTarget(
 )
 
 debug_tools = env.BoardConfig().get("debug.tools", {})
+upload_source = target_firm
 upload_actions = []
 
 if upload_protocol == "mbed":
@@ -331,6 +345,7 @@ elif upload_protocol == "nrfjprog":
     upload_actions = [env.VerboseAction("$UPLOADCMD", "Uploading $SOURCE")]
 
 elif upload_protocol == "nrfutil":
+    upload_source = dfu_package()
     env.Replace(
         UPLOADER=join(platform.get_package_dir(
             "tool-adafruit-nrfutil") or "", "adafruit-nrfutil.py"),
@@ -347,7 +362,7 @@ elif upload_protocol == "nrfutil":
     )
     upload_actions = [
         env.VerboseAction(BeforeUpload, "Looking for upload port..."),
-        env.VerboseAction("$UPLOADCMD", "Uploading $SOURCE")
+        env.VerboseAction(UploadWithNrfutil, "Uploading $SOURCE")
     ]
 
 elif upload_protocol == "pyocd":
@@ -433,7 +448,7 @@ elif upload_protocol == "custom":
 else:
     sys.stderr.write("Warning! Unknown upload protocol %s\n" % upload_protocol)
 
-env.AddPlatformTarget("upload", target_firm, upload_actions, "Upload")
+env.AddPlatformTarget("upload", upload_source, upload_actions, "Upload")
 
 env.AddPlatformTarget(
     "erase", None, env.VerboseAction("$ERASECMD", "Erasing..."), "Erase Flash")
