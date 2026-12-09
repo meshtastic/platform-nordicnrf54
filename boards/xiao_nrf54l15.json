@@ -41,7 +41,7 @@
   ],
   "name": "Seeed XIAO nRF54L15",
   "upload": {
-    "maximum_ram_size": 243584,
+    "maximum_ram_size": 243072,
     "maximum_size": 1306624,
     "speed": 115200,
     "protocol": "pyocd",
