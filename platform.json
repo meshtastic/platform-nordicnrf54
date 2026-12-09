@@ -41,7 +41,7 @@
     "framework-arduinoadafruitnrf54-bootloader": {
       "type": "framework",
       "optional": true,
-      "version": "https://github.com/meshtastic/nRF54_Bootloader.git#v0.5.0"
+      "version": "https://github.com/meshtastic/nRF54_Bootloader.git#v0.6.0"
     },
     "framework-cmsis": {
       "type": "framework",
