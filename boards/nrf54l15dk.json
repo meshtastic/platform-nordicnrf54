@@ -33,7 +33,6 @@
     ],
     "jlink_device": "nRF54L15_xxAA",
     "onboard_tools": [
-      "cmsis-dap",
       "jlink"
     ]
   },
@@ -49,7 +48,6 @@
     "protocols": [
       "jlink",
       "nrfjprog",
-      "cmsis-dap",
       "nrfutil",
       "pyocd"
     ],
