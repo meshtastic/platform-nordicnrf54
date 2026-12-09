@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import subprocess
 import sys
 from platform import system
 from os import makedirs
@@ -40,6 +41,21 @@ def BeforeUpload(target, source, env):  # pylint: disable=W0613,W0621
 
     if bool(upload_options.get("wait_for_upload_port", False)):
         env.Replace(UPLOAD_PORT=env.WaitForNewSerialPort(before_ports))
+
+
+def UploadWithNrfutil(target, source, env):  # pylint: disable=W0613,W0621
+    # adafruit-nrfutil exits with 0 when the transfer fails
+    cmd = env.subst("$UPLOADCMD", target=target, source=source)
+    if int(ARGUMENTS.get("PIOVERBOSE", 0)):
+        print(cmd)
+    proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT)
+    output = b""
+    for chunk in iter(lambda: proc.stdout.read1(256), b""):
+        sys.stdout.write(chunk.decode("utf-8", "replace"))
+        sys.stdout.flush()
+        output += chunk
+    return proc.wait() or int(b"Device programmed." not in output)
 
 
 env = DefaultEnvironment()
@@ -339,7 +355,7 @@ elif upload_protocol == "nrfutil":
     )
     upload_actions = [
         env.VerboseAction(BeforeUpload, "Looking for upload port..."),
-        env.VerboseAction("$UPLOADCMD", "Uploading $SOURCE")
+        env.VerboseAction(UploadWithNrfutil, "Uploading $SOURCE")
     ]
 
 elif upload_protocol == "pyocd":
