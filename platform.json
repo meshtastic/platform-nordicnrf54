@@ -20,7 +20,7 @@
     "type": "git",
     "url": "https://github.com/meshtastic/platform-nordicnrf54.git"
   },
-  "version": "0.6.0",
+  "version": "0.6.1",
   "frameworks": {
     "arduino": {
       "package": "framework-arduinoadafruitnrf54",
@@ -41,7 +41,7 @@
     "framework-arduinoadafruitnrf54-bootloader": {
       "type": "framework",
       "optional": true,
-      "version": "https://github.com/meshtastic/nRF54_Bootloader.git#v0.6.0"
+      "version": "https://github.com/meshtastic/nRF54_Bootloader.git#v0.6.1"
     },
     "framework-cmsis": {
       "type": "framework",
